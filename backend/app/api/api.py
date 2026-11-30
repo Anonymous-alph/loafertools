@@ -1,5 +1,5 @@
 from fastapi import APIRouter, FastAPI, Depends
-from app.api.v1.routers import auth, focus_session
+from app.api.v1.routers import auth, focus_session,tasks
 
 
 app = FastAPI()
