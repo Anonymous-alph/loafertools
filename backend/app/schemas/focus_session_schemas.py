@@ -6,24 +6,22 @@ from uuid import UUID
 # ============ FOCUS SESSION SCHEMAS ============
 
 class FocusSessionStart(BaseModel):
-    """Request to start a new focus session"""
     duration_minutes: int = Field(default=25, ge=1, le=180)
-    break_duration_minutes: int = Field(default=5, ge=1, le=60)
-    session_type: str = Field(default="focus")  # "focus" | "break" | "long_break"
+    session_type: str = "focus"
 
 
 class FocusSessionResponse(BaseModel):
-    """Response for focus session data"""
+   
     id: UUID
     user_id: UUID
     duration_minutes: int
-    break_duration_minutes: int
     session_type: str
-    started_at: datetime | None
-    ended_at: datetime | None
-    is_completed: bool
+    start_time: datetime | None
+    end_time: datetime | None
+    actual_duration: int | None
+    completed: bool
     created_at: datetime
-    updated_at: datetime
+    updated_at: datetime | None 
 
     model_config = {"from_attributes": True}
 
@@ -31,25 +29,17 @@ class FocusSessionResponse(BaseModel):
 # ============ DISTRACTION SCHEMAS ============
 
 class DistractionCreate(BaseModel):
-    """Request to log a distraction"""
-    distraction_type: str  # "tab_switch" | "app_switch" | "idle" | "blocked_site"
-    source_app: str | None = None
-    destination_app: str | None = None
-    url: str | None = None
-    duration_seconds: int | None = None
+   name: str = Field(min_length = 1, max_length = 100)
+   duration_seconds: int | None = Field(default = None, ge = 0)
 
 
 class DistractionResponse(BaseModel):
-    """Response for distraction data"""
+
     id: UUID
     focus_session_id: UUID
-    distraction_type: str
-    source_app: str | None
-    destination_app: str | None
-    url: str | None
+    name: str
     duration_seconds: int | None
-    occured_at: datetime
     created_at: datetime
-    updated_at: datetime
+    updated_at: datetime | None 
 
     model_config = {"from_attributes": True}

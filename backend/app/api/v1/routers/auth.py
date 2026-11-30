@@ -3,7 +3,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db
 from app.models.user_model import User
 from app.core.security import hash_password, verify_password
 from app.core.jwt import create_access_token
@@ -94,11 +94,15 @@ async def login(
     return TokenResponse(access_token=access_token)
 
 
-@router.get("/me", tags=["auth"])
-async def get_me(
-    token: str = Depends(get_db),  # This should use get_current_user
-):
-    """Get current user info - implement after auth is working"""
-    pass
+@router.get("/me")
+async def get_me(user: User = Depends(get_current_user)):
+    return {
+        "id": str(user.id),
+        "username": user.username,
+        "email":user.email,
+    }
+    
+    
+
 
 

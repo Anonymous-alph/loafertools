@@ -24,7 +24,7 @@ async def get_active_session(db: AsyncSession, user_id: UUID) -> FocusSession | 
     result = await db.execute(
         select(FocusSession).where(
             FocusSession.user_id == user_id,
-            FocusSession.is_completed == False
+            FocusSession.completed == False
         )
     )
     return result.scalar_one_or_none()
@@ -43,8 +43,8 @@ async def start_session(
 
     session = FocusSession(
         user_id=user.id,
-        started_at=datetime.now(timezone.utc),
-        **data.model_dump()
+        start_time=datetime.now(timezone.utc).replace(tzinfo=None),
+        **data.model_dump(),
     )
     db.add(session)
     await db.commit()
@@ -61,8 +61,13 @@ async def complete_session(
     if not session:
         raise HTTPException(404, "No active session")
 
-    session.is_completed = True
-    session.ended_at = datetime.now(timezone.utc)
+    session.completed = True
+    session.end_time = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    if session.start_time is not None:
+        elapsed = session.end_time - session.start_time
+        session.actual_duration = int(elapsed.total_seconds())
+        
     await db.commit()
     await db.refresh(session)
     return session
@@ -98,7 +103,7 @@ async def get_history(
 ):
     result = await db.execute(
         select(FocusSession)
-        .where(FocusSession.user_id == user.id, FocusSession.is_completed == True )
+        .where(FocusSession.user_id == user.id, FocusSession.completed.is_(True))
         .order_by(FocusSession.created_at.desc())
         .limit(limit)
     )
@@ -118,7 +123,6 @@ async def log_distraction(
     
     distraction = Distraction(
         focus_session_id = session.id,
-        occured_at = datetime.now(timezone.utc),
         **data.model_dump()
     )
     db.add(distraction)
@@ -148,7 +152,7 @@ async def get_distractions(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No active session")
         query = select(Distraction).where(Distraction.focus_session_id == session.id)
         
-    result = await db.execute(query.order_by(Distraction.occured_at))
+    result = await db.execute(query.order_by(Distraction.created_at))
     return result.scalars().all()
 
 
