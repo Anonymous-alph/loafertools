@@ -1,93 +1,51 @@
 import asyncio
 from logging.config import fileConfig
-
-from sqlalchemy import pool
-from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel import SQLModel
+from pathlib import Path
+import sys
 
 from alembic import context
+from sqlalchemy.engine import Connection
 
-# Add your app to the path
-import sys
-from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import settings
+from app.db.base import Base
+from app.db.connection import connection_options, create_database_engine
 
-# Import all models to register them with SQLModel
-from app.models import *  # Import all models
-from app.db.base import Base  # Or wherever your Base is
+if context.config.config_file_name:
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
 
-def get_url():
-    """Get database URL and fix sslmode for asyncpg."""
-    url = settings.DATABASE_URL
-    # asyncpg uses 'ssl' instead of 'sslmode'
-    if "sslmode=" in url:
-        url = url.replace("sslmode=require", "ssl=require")
-        url = url.replace("sslmode=prefer", "ssl=prefer")
-        url = url.replace("sslmode=disable", "ssl=disable")
-    return url
-
-
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode."""
-    url = get_url()
+    url, _ = connection_options(settings.DATABASE_URL)
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
-
     with context.begin_transaction():
         context.run_migrations()
 
 
 def do_run_migrations(connection: Connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
-
     with context.begin_transaction():
         context.run_migrations()
 
 
 async def run_async_migrations() -> None:
-    """Run migrations in 'online' mode with async engine."""
-    url = get_url()
-    
-    # For asyncpg with SSL, we need to handle it differently
-    connect_args = {}
-    if "ssl=require" in url or "ssl=prefer" in url:
-        import ssl
-        ssl_context = ssl.create_default_context()
-        ssl_context.check_hostname = False
-        ssl_context.verify_mode = ssl.CERT_NONE
-        connect_args["ssl"] = ssl_context
-        # Remove ssl parameter from URL
-        url = url.replace("?ssl=require", "").replace("&ssl=require", "")
-        url = url.replace("?ssl=prefer", "").replace("&ssl=prefer", "")
-    
-    connectable = create_async_engine(
-        url,
-        poolclass=pool.NullPool,
-        connect_args=connect_args,
-    )
-
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-
-    await connectable.dispose()
-
-
-def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
-    asyncio.run(run_async_migrations())
+    connectable = create_database_engine(migrations=True)
+    try:
+        async with connectable.connect() as connection:
+            await connection.run_sync(do_run_migrations)
+    finally:
+        await connectable.dispose()
 
 
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    run_migrations_online()
+    asyncio.run(run_async_migrations())

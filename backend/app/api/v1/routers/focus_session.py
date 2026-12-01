@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -47,7 +48,13 @@ async def start_session(
         **data.model_dump(),
     )
     db.add(session)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if "uq_focus_sessions_one_active_per_user" in str(exc.orig):
+            raise HTTPException(409, "Session already active") from None
+        raise
     await db.refresh(session)
     return session
 

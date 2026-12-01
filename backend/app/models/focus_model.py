@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Relationship
 from uuid import UUID
 from datetime import datetime
+from sqlalchemy import Index, text
 
 from .base_model import BaseUUIDModel
 
@@ -19,6 +20,14 @@ class FocusSessionBase(SQLModel):
 
 class FocusSession(BaseUUIDModel, FocusSessionBase, table=True):
     __tablename__ = "focus_sessions"
+    __table_args__ = (
+        Index(
+            "uq_focus_sessions_one_active_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("completed IS FALSE"),
+        ),
+    )
 
     user_id: UUID = Field(foreign_key="users.id", nullable=False, index=True)
     user: "User" = Relationship(back_populates="focus_sessions")
